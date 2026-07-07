@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tic-Tac-Toe — Chalkboard Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board: #2f4a3d;
+    --board-edge: #24392f;
+    --chalk: #ede6d6;
+    --chalk-dim: #c9d6c9;
+    --x-color: #f2c572;
+    --o-color: #e8a49b;
+    --eraser: #8a7768;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:
+      radial-gradient(ellipse at 50% -10%, #3a5b4b 0%, var(--board) 55%),
+      var(--board);
+    font-family:'Space Grotesk', sans-serif;
+    color: var(--chalk);
+    padding: 24px;
+    overflow-x:hidden;
+  }
+  /* subtle chalk dust texture */
+  body::before{
+    content:"";
+    position:fixed; inset:0;
+    pointer-events:none;
+    opacity:.05;
+    background-image: radial-gradient(circle at 20% 30%, #fff 0 1px, transparent 1px),
+                       radial-gradient(circle at 70% 60%, #fff 0 1px, transparent 1px),
+                       radial-gradient(circle at 40% 80%, #fff 0 1px, transparent 1px),
+                       radial-gradient(circle at 90% 20%, #fff 0 1px, transparent 1px);
+    background-size: 140px 140px;
+  }
+
+  .frame{
+    width: 100%;
+    max-width: 480px;
+    text-align:center;
+  }
+
+  .eyebrow{
+    font-size: .72rem;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--chalk-dim);
+    margin-bottom: 6px;
+  }
+
+  h1{
+    font-family:'Caveat', cursive;
+    font-weight:700;
+    font-size: 3.2rem;
+    margin: 0 0 4px;
+    line-height: 1;
+    text-shadow: 0 0 14px rgba(237,230,214,.15);
+  }
+
+  .subtitle{
+    color: var(--chalk-dim);
+    font-size: .95rem;
+    margin-bottom: 28px;
+  }
+
+  .status{
+    font-family:'Caveat', cursive;
+    font-size: 1.7rem;
+    min-height: 2.4rem;
+    margin-bottom: 14px;
+    transition: color .2s ease;
+  }
+  .status.win-x{ color: var(--x-color); }
+  .status.win-o{ color: var(--o-color); }
+  .status.draw{ color: var(--chalk-dim); }
+
+  .board-wrap{
+    position: relative;
+    width: min(88vw, 360px);
+    aspect-ratio: 1;
+    margin: 0 auto 28px;
+  }
+
+  svg.grid-lines{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    pointer-events:none;
+  }
+  svg.grid-lines path{
+    fill:none;
+    stroke: var(--chalk);
+    stroke-width: 3;
+    stroke-linecap: round;
+    opacity:.85;
+    filter: url(#chalkTexture);
+  }
+
+  .cells{
+    position:absolute; inset:0;
+    display:grid;
+    grid-template-columns: repeat(3,1fr);
+    grid-template-rows: repeat(3,1fr);
+  }
+
+  .cell{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:none;
+    border:none;
+    cursor:pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .cell:focus-visible{
+    outline: 2px dashed var(--chalk);
+    outline-offset: -6px;
+    border-radius: 8px;
+  }
+  .cell:disabled{ cursor:default; }
+
+  .mark{
+    font-family:'Caveat', cursive;
+    font-weight:700;
+    font-size: min(20vw, 84px);
+    line-height:1;
+    opacity:0;
+    transform: scale(.6) rotate(-6deg);
+    transition: opacity .18s ease, transform .18s ease;
+  }
+  .mark.show{ opacity:1; transform: scale(1) rotate(0deg); }
+  .mark.x{ color: var(--x-color); }
+  .mark.o{ color: var(--o-color); }
+
+  .win-strike{
+    position:absolute;
+    height:4px;
+    background: var(--chalk);
+    border-radius: 3px;
+    transform-origin: left center;
+    opacity:0;
+    transition: opacity .15s ease, width .3s ease;
+    filter: drop-shadow(0 0 6px rgba(237,230,214,.4));
+  }
+  .win-strike.show{ opacity:.9; }
+
+  .controls{
+    display:flex;
+    justify-content:center;
+    gap: 12px;
+  }
+
+  button.reset{
+    font-family:'Space Grotesk', sans-serif;
+    font-size: .9rem;
+    font-weight: 500;
+    color: var(--board);
+    background: var(--eraser);
+    border: none;
+    padding: 12px 24px;
+    border-radius: 999px;
+    cursor:pointer;
+    box-shadow: 0 4px 0 rgba(0,0,0,.25);
+    transition: transform .12s ease, box-shadow .12s ease;
+  }
+  button.reset:hover{ transform: translateY(-2px); box-shadow: 0 6px 0 rgba(0,0,0,.25); }
+  button.reset:active{ transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.25); }
+
+  .score{
+    display:flex;
+    justify-content:center;
+    gap: 22px;
+    margin-top: 22px;
+    font-size: .85rem;
+    color: var(--chalk-dim);
+  }
+  .score span.num{
+    display:block;
+    font-family:'Caveat', cursive;
+    font-size: 1.6rem;
+    font-weight:700;
+    color: var(--chalk);
+  }
+
+  footer{
+    margin-top: 30px;
+    font-size: .72rem;
+    color: rgba(201,214,201,.6);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .mark, button.reset, .win-strike{ transition:none; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <filter id="chalkTexture">
+    <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="noise"/>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2"/>
+  </filter>
+</svg>
+
+<div class="frame">
+  <div class="eyebrow">Two Players &middot; Local</div>
+  <h1>Tic&#8209;Tac&#8209;Toe</h1>
+  <p class="subtitle">Take turns marking the board. Three in a row, any direction, wins.</p>
+
+  <div class="status" id="status">Player 1's turn — mark X</div>
+
+  <div class="board-wrap">
+    <svg class="grid-lines" viewBox="0 0 300 300" preserveAspectRatio="none">
+      <path d="M 101 8 C 100 60, 102 150, 100 292"></path>
+      <path d="M 201 6 C 199 90, 202 210, 200 294"></path>
+      <path d="M 8 101 C 90 100, 180 102, 292 99"></path>
+      <path d="M 6 201 C 100 199, 200 202, 294 200"></path>
+    </svg>
+    <div class="cells" id="cells"></div>
+    <div class="win-strike" id="winStrike"></div>
+  </div>
+
+  <div class="controls">
+    <button class="reset" id="resetBtn">New board</button>
+  </div>
+
+  <div class="score">
+    <div>Player 1 (X)<span class="num" id="scoreX">0</span></div>
+    <div>Draws<span class="num" id="scoreD">0</span></div>
+    <div>Player 2 (O)<span class="num" id="scoreO">0</span></div>
+  </div>
+
+  <footer>Tic-Tac-Toe &middot; originally designed by Ashish Mishra</footer>
+</div>
+
+<script>
+(function(){
+  const WIN_LINES = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  let board = Array(9).fill(null);
+  let currentPlayer = 1; // 1 = X, 2 = O
+  let gameOver = false;
+  let scores = { x:0, o:0, d:0 };
+
+  const cellsEl = document.getElementById('cells');
+  const statusEl = document.getElementById('status');
+  const resetBtn = document.getElementById('resetBtn');
+  const winStrikeEl = document.getElementById('winStrike');
+  const scoreXEl = document.getElementById('scoreX');
+  const scoreOEl = document.getElementById('scoreO');
+  const scoreDEl = document.getElementById('scoreD');
+
+  function buildCells(){
+    cellsEl.innerHTML = '';
+    for(let i=0;i<9;i++){
+      const btn = document.createElement('button');
+      btn.className = 'cell';
+      btn.setAttribute('aria-label', 'Cell ' + (i+1));
+      btn.dataset.index = i;
+      const mark = document.createElement('span');
+      mark.className = 'mark';
+      btn.appendChild(mark);
+      btn.addEventListener('click', onCellClick);
+      cellsEl.appendChild(btn);
+    }
+  }
+
+  function onCellClick(e){
+    if(gameOver) return;
+    const idx = Number(e.currentTarget.dataset.index);
+    if(board[idx]) return;
+
+    const symbol = currentPlayer === 1 ? 'x' : 'o';
+    board[idx] = symbol;
+    const markEl = e.currentTarget.querySelector('.mark');
+    markEl.textContent = symbol.toUpperCase();
+    markEl.classList.add(symbol, 'show');
+
+    const result = checkResult();
+    if(result.status === 'win'){
+      gameOver = true;
+      drawStrike(result.line);
+      if(currentPlayer === 1){ scores.x++; statusEl.textContent = 'Player 1 wins!'; statusEl.className = 'status win-x'; }
+      else { scores.o++; statusEl.textContent = 'Player 2 wins!'; statusEl.className = 'status win-o'; }
+      updateScores();
+    } else if(result.status === 'draw'){
+      gameOver = true;
+      statusEl.textContent = "It's a draw";
+      statusEl.className = 'status draw';
+      scores.d++;
+      updateScores();
+    } else {
+      currentPlayer = currentPlayer === 1 ? 2 : 1;
+      statusEl.textContent = (currentPlayer === 1 ? "Player 1's turn — mark X" : "Player 2's turn — mark O");
+      statusEl.className = 'status';
+    }
+  }
+
+  function checkResult(){
+    for(const line of WIN_LINES){
+      const [a,b,c] = line;
+      if(board[a] && board[a] === board[b] && board[b] === board[c]){
+        return { status:'win', line };
+      }
+    }
+    if(board.every(cell => cell)){
+      return { status:'draw' };
+    }
+    return { status:'running' };
+  }
+
+  function drawStrike(line){
+    const cellEls = cellsEl.querySelectorAll('.cell');
+    const boardWrap = document.querySelector('.board-wrap');
+    const wrapRect = boardWrap.getBoundingClientRect();
+    const startRect = cellEls[line[0]].getBoundingClientRect();
+    const endRect = cellEls[line[2]].getBoundingClientRect();
+
+    const x1 = startRect.left + startRect.width/2 - wrapRect.left;
+    const y1 = startRect.top + startRect.height/2 - wrapRect.top;
+    const x2 = endRect.left + endRect.width/2 - wrapRect.left;
+    const y2 = endRect.top + endRect.height/2 - wrapRect.top;
+
+    const dx = x2 - x1, dy = y2 - y1;
+    const length = Math.sqrt(dx*dx + dy*dy) * 1.15;
+    const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+    winStrikeEl.style.width = length + 'px';
+    winStrikeEl.style.left = (x1 - (length - Math.sqrt(dx*dx+dy*dy))/2) + 'px';
+    winStrikeEl.style.top = y1 + 'px';
+    winStrikeEl.style.transform = `translateY(-50%) rotate(${angle}deg)`;
+    winStrikeEl.classList.add('show');
+  }
+
+  function updateScores(){
+    scoreXEl.textContent = scores.x;
+    scoreOEl.textContent = scores.o;
+    scoreDEl.textContent = scores.d;
+  }
+
+  function newBoard(){
+    board = Array(9).fill(null);
+    currentPlayer = 1;
+    gameOver = false;
+    statusEl.textContent = "Player 1's turn — mark X";
+    statusEl.className = 'status';
+    winStrikeEl.classList.remove('show');
+    winStrikeEl.style.width = '0px';
+    buildCells();
+  }
+
+  resetBtn.addEventListener('click', newBoard);
+  window.addEventListener('resize', () => { if(gameOver) { /* strike position may drift on resize; simplest is leave as-is */ } });
+
+  buildCells();
+})();
+</script>
+
+</body>
+</html>
